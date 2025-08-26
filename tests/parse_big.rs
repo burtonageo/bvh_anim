@@ -596,3 +596,22 @@ fn string_parse_big() {
         assert_eq!(parsed_frame, macro_frame);
     }
 }
+
+#[test]
+fn can_iterate_over_joint_children() {
+    const BVH_BYTES: &[u8] = include_bytes!("../data/test_mocapbank.bvh");
+    let bvh = bvh_anim::from_bytes(BVH_BYTES).unwrap();
+
+    let root = bvh.root_joint().unwrap();
+
+    fn count_children(joint: &bvh_anim::Joint, count: &mut usize) {
+        *count += 1;
+        for child in joint.children() {
+            count_children(&child, count);
+        }
+    }
+
+    let mut count = 0;
+    count_children(&root, &mut count);
+    assert_eq!(count, 19); // Root + End + End Site
+}
