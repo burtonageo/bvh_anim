@@ -130,3 +130,21 @@ fn nonstandard_formatting() {
 
     assert_eq!(bvh, bvh_from_macro);
 }
+
+#[test]
+fn can_iterate_over_joint_children() {
+    const BVH_STRING: &str = include_str!("../data/test_simple.bvh");
+    let bvh = bvh_anim::from_str(BVH_STRING).unwrap();
+
+    let root = bvh.root_joint().unwrap();
+
+    fn count_children(joint: &bvh_anim::Joint) -> usize {
+        let mut count = 1; // Count this joint
+        for child in joint.children() {
+            count += count_children(&child);
+        }
+        count
+    }
+
+    assert_eq!(count_children(&root), 3); // Root + End + End Site
+}
