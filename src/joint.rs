@@ -393,6 +393,7 @@ pub struct Joints<'a> {
     // pub(crate) motion_values: &'a [f32],
     pub(crate) current_joint: usize,
     pub(crate) from_child: Option<usize>,
+    pub(crate) all: bool,
 }
 
 impl fmt::Debug for Joints<'_> {
@@ -410,6 +411,7 @@ impl<'a> Joints<'a> {
             // clips,
             current_joint: 0,
             from_child: None,
+            all: true,
         }
     }
 
@@ -421,7 +423,7 @@ impl<'a> Joints<'a> {
     /// need to iterate through to the end sites of all children, you will
     /// need to continually call `iter_children` on each `Joint` in the iterator.
     pub(crate) fn iter_children(joint: &Joint<'a>) -> Self {
-        let first_child = joint
+        let from_child = joint
             .joints
             .iter()
             .find(|jd| {
@@ -431,14 +433,14 @@ impl<'a> Joints<'a> {
                     false
                 }
             })
-            .map(JointData::index)
-            .unwrap();
+            .map(JointData::index);
 
         Joints {
             joints: joint.joints,
             // clips: joint.clips,
             current_joint: joint.data().index(),
-            from_child: Some(first_child),
+            from_child,
+            all: false,
         }
     }
 
@@ -466,18 +468,34 @@ impl<'a> Iterator for Joints<'a> {
             return None;
         }
 
-        let joint = Some(Joint {
-            index: self.current_joint,
-            joints: self.joints,
-        });
-
-        if self.from_child.is_none() {
+        if self.all {
+            let joint = Some(Joint {
+                index: self.current_joint,
+                joints: self.joints,
+            });
             self.current_joint += 1;
-        } else {
-            unimplemented!()
+            return joint;
         }
 
-        joint
+        self.from_child.map(|from_child| {
+            let joint = Joint {
+                index: from_child,
+                joints: self.joints,
+            };
+            self.from_child = self
+                .joints
+                .iter()
+                .skip(from_child + 1)
+                .find(|jd| {
+                    if let Some(p) = jd.private_data() {
+                        p.parent_index == self.current_joint
+                    } else {
+                        false
+                    }
+                })
+                .map(JointData::index);
+            joint
+        })
     }
 }
 
